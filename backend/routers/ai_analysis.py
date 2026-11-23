@@ -45,7 +45,7 @@ GEMINI_FALLBACK_MODELS = [
 # Dùng chung biến ROUTER_* với chatbot nếu không đặt riêng NINEROUTER_*.
 NINEROUTER_BASE_URL = (os.getenv("NINEROUTER_BASE_URL") or os.getenv("ROUTER_BASE_URL") or "http://127.0.0.1:20128/v1").rstrip("/")
 NINEROUTER_API_KEY = os.getenv("NINEROUTER_API_KEY") or os.getenv("ROUTER_API_KEY") or ""
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "ag/gemini-3.8-flash-low")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash-low")
 
 
 async def call_gemini(prompt: str, temperature: float = 0.3, system_prompt: str = None, timeout: float = 50.0) -> dict:
@@ -63,13 +63,17 @@ async def call_gemini(prompt: str, temperature: float = 0.3, system_prompt: str 
             "Hãy luôn trả về kết quả thuần định dạng JSON hợp lệ (không kèm văn bản ngoài khối JSON)."
         )
         models_to_try = [
-            "ag/gemini-3.8-flash-low",
-            "ag/gemini-3.8-flash",
-            "ag/gemini-3.8-flash-medium",
-            "ag/gemini-3.8-flash-high",
+            "gemini-3.8-flash-low",
+            "gemini-3.8-flash",
+            "gemini-3.8-flash-medium",
+            "gemini-3.8-flash-high",
+            "antigravity/gemini-3.8-flash-low",
+            "antigravity/gemini-3.8-flash-high",
         ]
-        if GEMINI_MODEL and GEMINI_MODEL not in models_to_try:
-            models_to_try.insert(0, GEMINI_MODEL)
+        if GEMINI_MODEL:
+            clean_cfg = GEMINI_MODEL.replace("ag/", "") if GEMINI_MODEL.startswith("ag/") else GEMINI_MODEL
+            if clean_cfg not in models_to_try:
+                models_to_try.insert(0, clean_cfg)
 
         for model_name in models_to_try:
             payload = {
@@ -877,7 +881,7 @@ def _log_chat_history(question: str, reply: str, source_type: str = "docs", user
             "reply": (reply or "").strip(),
             "source_type": source_type or "docs",
             "elapsed_seconds": round(elapsed_seconds, 2),
-            "model": os.getenv("ROUTER_MODEL", "ag/gemini-3.8-flash-low"),
+            "model": os.getenv("ROUTER_MODEL", "gemini-3.8-flash-low"),
             "status": "pending",
             "adjusted_reply": "",
             "review_note": "",

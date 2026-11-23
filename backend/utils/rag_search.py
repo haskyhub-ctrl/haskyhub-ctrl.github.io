@@ -359,22 +359,28 @@ def _call_9router(prompt: str, temperature: float = 0.15, max_tokens: int = 2048
 
     # Máy chủ từng đặt ROUTER_MODEL là bản "-high" (chậm, hay quá hạn 30 giây rồi mới chuyển bản nhanh, làm mỗi câu mất thêm 30 giây).
     # Luôn thử bản nhanh trước; model cấu hình chỉ dùng làm phương án sau cùng.
-    primary_model = "ag/gemini-3.8-flash-low"
+    primary_model = "gemini-3.8-flash-low"
     configured = os.getenv("ROUTER_MODEL", "")
     if fast:
-        models_to_try = [primary_model, "ag/gemini-3.8-flash"]
+        models_to_try = [primary_model, "gemini-3.8-flash", "antigravity/gemini-3.8-flash-low"]
+        if configured:
+            clean_cfg = configured.replace("ag/", "")
+            models_to_try.insert(0 if "low" in clean_cfg else 1, clean_cfg)
         models_to_try = list(dict.fromkeys(models_to_try))
     else:
         fallback_models = [
             primary_model,
-            "ag/gemini-3.8-flash",
-            "ag/gemini-3.8-flash-medium",
-            configured or "ag/gemini-3.8-flash-high",
+            "gemini-3.8-flash",
+            "gemini-3.8-flash-medium",
+            configured or "gemini-3.8-flash-high",
+            "antigravity/gemini-3.8-flash-low",
+            "antigravity/gemini-3.8-flash-high",
         ]
         models_to_try = []
         for m in fallback_models:
-            if m not in models_to_try:
-                models_to_try.append(m)
+            clean_m = m.replace("ag/", "") if m.startswith("ag/") else m
+            if clean_m not in models_to_try:
+                models_to_try.append(clean_m)
 
     headers = {
         "Authorization": f"Bearer {router_key}",
@@ -913,9 +919,9 @@ TRẢ VỀ JSON THUẦN (không dùng ```json):
     "references": ["văn bản pháp lý hiện hành hoặc link nguồn internet"]
 }}}}"""
 
-        # ── Gọi LLM (9Router Google Pro hoặc Gemini REST API) ───────
-        router_model = os.getenv("ROUTER_MODEL", "ag/gemini-3.8-flash-low")
-        current_model = router_model if use_router and router_key else os.getenv("GEMINI_MODEL", "ag/gemini-3.8-flash-low")
+        # ── Gọi LLM (OmniRoute / Router Google Pro hoặc Gemini REST API) ───────
+        router_model = os.getenv("ROUTER_MODEL", "gemini-3.8-flash-low")
+        current_model = router_model if use_router and router_key else os.getenv("GEMINI_MODEL", "gemini-3.8-flash-low")
         _safe_print(f"[ask_ai_chi] Gọi LLM (ưu tiên {current_model})...")
         # Sử dụng mô hình flash tốc độ cao để đảm bảo phản hồi trong 8-20s cho bài viết chi tiết
         content = _call_llm(template, temperature=0.15, max_tokens=3200, is_json=True, fast=True, timeout=30.0)

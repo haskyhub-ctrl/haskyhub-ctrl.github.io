@@ -327,7 +327,7 @@ Trả lời bằng JSON với format sau (tiếng Việt). LưU Ý:
 
         if use_router and router_key:
             headers = {"Authorization": f"Bearer {router_key}", "Content-Type": "application/json"}
-            for m in ["ag/gemini-3.8-flash-low", "ag/gemini-3.8-flash", "ag/gemini-3.8-flash-high"]:
+            for m in ["gemini-3.8-flash-low", "gemini-3.8-flash", "gemini-3.8-flash-high", "antigravity/gemini-3.8-flash-low"]:
                 payload = {
                     "model": m,
                     "messages": [{"role": "user", "content": prompt}],
