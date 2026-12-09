@@ -76,6 +76,14 @@ def migrate_db():
             "is_demo": f"BOOLEAN {bool_false}",
             "mitigation_data": "TEXT",
             "tracking_code": "VARCHAR(16)",
+            "client_ip": "VARCHAR(64)",
+            "user_agent": "VARCHAR(300)",
+            "device_id": "VARCHAR(64)",
+            "form_opened_at": "TIMESTAMP",
+            "active_seconds": "INTEGER",
+            "device_lat": "FLOAT",
+            "device_lng": "FLOAT",
+            "device_accuracy": "FLOAT",
         },
     }
 
@@ -99,6 +107,8 @@ def migrate_db():
             "CREATE INDEX IF NOT EXISTS ix_users_management_team ON users (management_team)",
             "CREATE INDEX IF NOT EXISTS ix_users_ward ON users (ward)",
             "CREATE INDEX IF NOT EXISTS ix_assessments_user_status ON assessments (user_id, status)",
+            "CREATE INDEX IF NOT EXISTS ix_assessments_client_ip ON assessments (client_ip)",
+            "CREATE INDEX IF NOT EXISTS ix_assessments_device_id ON assessments (device_id)",
         ):
             try:
                 conn.execute(text(ddl))

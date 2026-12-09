@@ -17,6 +17,11 @@ let surveyState = {
 
 const DRAFT_STORAGE_KEY = 'fras_survey_draft_v1';
 
+// Ghi nhận chất lượng khảo sát (survey-telemetry.js); thiếu file này thì khảo sát vẫn chạy bình thường
+function telemetry() {
+    return window.SurveyTelemetry || null;
+}
+
 function saveSurveyDraft() {
     try {
         const answeredCount = Object.keys(surveyState.answers || {}).length;
@@ -28,6 +33,7 @@ function saveSurveyDraft() {
             activeAssessmentId: surveyState.activeAssessmentId || null,
             savedAt: new Date().toISOString(),
             answeredCount: answeredCount,
+            telemetry: telemetry()?.serialize() || null,
         };
         localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
     } catch (e) {
@@ -102,6 +108,8 @@ async function restoreDraft() {
     surveyState.answers = draft.answers || {};
     surveyState.activeAssessmentId = draft.activeAssessmentId || null;
     surveyState.draftBannerDismissed = true;
+    telemetry()?.restore(draft.telemetry);
+    telemetry()?.requestDeviceLocation();
 
     if (surveyState.facilityInfo.facility_type) {
         await loadCategoriesForFacilityType(surveyState.facilityInfo.facility_type);
@@ -114,6 +122,7 @@ async function restoreDraft() {
 
 function discardDraft() {
     clearSurveyDraft();
+    telemetry()?.reset();
     surveyState.draftBannerDismissed = true;
     renderStep();
     showToast('Đã bắt đầu bài làm mới.');
@@ -202,6 +211,7 @@ async function initSurvey() {
         };
     }
     // Do NOT trigger browser geolocation automatically on load - let user click manually if desired
+    telemetry()?.start();
     renderStep();
 }
 
@@ -483,6 +493,10 @@ function renderFacilityForm(container) {
                 </div>
             </div>
             
+            <p style="margin: 14px 0 0; font-size: 0.8rem; color: var(--text-muted); line-height: 1.45;">
+                Để bảo đảm chất lượng khảo sát, hệ thống ghi nhận thiết bị, thời gian làm bài và (nếu bạn cho phép) vị trí hiện tại.
+                Thông tin này chỉ dành cho cơ quan quản lý, không công khai.
+            </p>
             <div class="survey-nav">
                 <div></div>
                 <button class="btn btn-primary btn-lg" onclick="nextStep()">Bắt đầu Khảo sát →</button>
@@ -680,6 +694,8 @@ async function nextStep() {
             longitude: surveyState.userLocation?.longitude || null,
         };
         saveSurveyDraft();
+        // Xin vị trí thiết bị ngay khi bắt đầu làm bài (không chặn), người dùng có thể từ chối
+        telemetry()?.requestDeviceLocation();
         // Load categories filtered by ALL selected facility types
         await loadCategoriesForFacilityType(surveyState.facilityInfo.facility_type);
     }
@@ -891,8 +907,11 @@ async function submitSurvey() {
         updateQueueAlert('info', '🚀', 'Đang khởi tạo phiên đánh giá trên hệ thống...');
         
         if (!surveyState.activeAssessmentId) {
+            // Gắn dữ liệu kiểm soát chất lượng (thiết bị, thời gian làm bài); chờ vị trí tối đa 2,5 giây
+            await telemetry()?.waitForLocation(2500);
+            const startPayload = { ...surveyState.facilityInfo, ...(telemetry()?.snapshot() || {}) };
             const assessment = await runWithQueueRetry('Khởi tạo hồ sơ', async () => {
-                return await api.post('/survey/start', surveyState.facilityInfo, { timeoutMs: 25000 });
+                return await api.post('/survey/start', startPayload, { timeoutMs: 25000 });
             });
             surveyState.activeAssessmentId = assessment.id;
             if (assessment.access_token) {

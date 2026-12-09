@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+
+from utils import client_info
 
 
 # ======================== AUTH SCHEMAS ========================
@@ -178,6 +180,50 @@ class AssessmentStart(BaseModel):
     worker_count: Optional[int] = None
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    # Dữ liệu kiểm soát chất lượng do trình duyệt gửi kèm; giá trị lạ bị bỏ (None), không bao giờ làm lỗi phiếu
+    device_id: Optional[str] = None
+    form_opened_at: Optional[datetime] = None
+    active_seconds: Optional[int] = None
+    device_lat: Optional[float] = None
+    device_lng: Optional[float] = None
+    device_accuracy: Optional[float] = None
+
+    @field_validator("device_id", mode="before")
+    @classmethod
+    def _clean_device_id(cls, v):
+        return client_info.clean_device_id(v)
+
+    @field_validator("form_opened_at", mode="before")
+    @classmethod
+    def _clean_form_opened_at(cls, v):
+        return client_info.clean_form_opened_at(v) if v else None
+
+    @field_validator("active_seconds", mode="before")
+    @classmethod
+    def _clean_active_seconds(cls, v):
+        return client_info.clean_active_seconds(v)
+
+    @field_validator("device_lat", mode="before")
+    @classmethod
+    def _clean_device_lat(cls, v):
+        return client_info.clean_coordinate(v, 90)
+
+    @field_validator("device_lng", mode="before")
+    @classmethod
+    def _clean_device_lng(cls, v):
+        return client_info.clean_coordinate(v, 180)
+
+    @field_validator("device_accuracy", mode="before")
+    @classmethod
+    def _clean_device_accuracy(cls, v):
+        return client_info.clean_accuracy(v)
+
+    @model_validator(mode="after")
+    def _pair_device_position(self):
+        # Vị trí chỉ có nghĩa khi đủ cặp vĩ độ - kinh độ
+        if self.device_lat is None or self.device_lng is None:
+            self.device_lat = self.device_lng = self.device_accuracy = None
+        return self
 
 
 class AnswerSubmit(BaseModel):

@@ -123,6 +123,15 @@ class Assessment(Base):
     ai_analysis = Column(Text, nullable=True)
     mitigation_data = Column(Text, nullable=True)
     tracking_code = Column(String(16), nullable=True, index=True)  # mã theo dõi cho người khảo sát không tài khoản
+    # Dữ liệu kiểm soát chất lượng khảo sát (chỉ quản trị xem): ghi lúc nộp phiếu
+    client_ip = Column(String(64), nullable=True, index=True)      # IP người nộp phiếu
+    user_agent = Column(String(300), nullable=True)                # trình duyệt, thiết bị
+    device_id = Column(String(64), nullable=True, index=True)      # mã ngẫu nhiên lưu trên trình duyệt
+    form_opened_at = Column(DateTime, nullable=True)               # lúc mở form (UTC, do trình duyệt báo)
+    active_seconds = Column(Integer, nullable=True)                # tổng số giây thực sự thao tác trên form
+    device_lat = Column(Float, nullable=True)                      # vị trí thiết bị lúc làm bài (nếu cho phép)
+    device_lng = Column(Float, nullable=True)
+    device_accuracy = Column(Float, nullable=True)                 # sai số vị trí (mét)
     started_at = Column(DateTime, default=datetime.utcnow)
     completed_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -15,7 +15,7 @@ from schemas import (
 )
 from middleware.auth_middleware import get_current_user, get_optional_user, create_access_token, hash_password
 from utils.scoring import calculate_risk_level, score_assessment
-from utils import tracking
+from utils import tracking, client_info
 
 router = APIRouter(prefix="/api/survey", tags=["Survey"])
 
@@ -159,6 +159,7 @@ def get_survey_categories(facility_type: str = None, db: Session = Depends(get_d
 @router.post("/start", response_model=AssessmentResponse)
 def start_assessment(
     data: AssessmentStart,
+    request: Request,
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db)
 ):
@@ -218,6 +219,15 @@ def start_assessment(
         latitude=lat,
         longitude=lng,
         status="in_progress",
+        # Dữ liệu kiểm soát chất lượng khảo sát (chỉ quản trị xem)
+        client_ip=client_info.get_client_ip(request),
+        user_agent=client_info.clean_user_agent(request.headers.get("user-agent")),
+        device_id=data.device_id,
+        form_opened_at=data.form_opened_at,
+        active_seconds=data.active_seconds,
+        device_lat=data.device_lat,
+        device_lng=data.device_lng,
+        device_accuracy=data.device_accuracy,
     )
     db.add(assessment)
     db.commit()
