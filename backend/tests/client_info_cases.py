@@ -48,6 +48,10 @@ check("XFF lấy phần tử cuối (do Nginx thêm), bỏ phần tử client t�
 check("Không có header thì lấy địa chỉ kết nối", client_info.get_client_ip(req()) == "10.0.0.9")
 check("Header rác thì rơi xuống địa chỉ kết nối", client_info.get_client_ip(req({"X-Real-IP": "<script>"})) == "10.0.0.9")
 check("IPv6 được chấp nhận", client_info.get_client_ip(req({"X-Real-IP": "2001:db8::1"})) == "2001:db8::1")
+check("Qua Cloudflare: lấy CF-Connecting-IP", client_info.get_client_ip(req({"X-Real-IP": "162.158.88.102", "CF-Connecting-IP": "113.161.5.9"})) == "113.161.5.9")
+check("Qua Cloudflare IPv6: lấy CF-Connecting-IP", client_info.get_client_ip(req({"X-Real-IP": "2a06:98c0::1", "CF-Connecting-IP": "2001:ee0::5"})) == "2001:ee0::5")
+check("Gọi thẳng không qua Cloudflare: bỏ CF-Connecting-IP giả", client_info.get_client_ip(req({"X-Real-IP": "1.2.3.4", "CF-Connecting-IP": "8.8.8.8"})) == "1.2.3.4")
+check("Qua Cloudflare nhưng header rác: dùng IP kết nối", client_info.get_client_ip(req({"X-Real-IP": "104.22.224.60", "CF-Connecting-IP": "xx"})) == "104.22.224.60")
 check("Không có gì thì None", client_info.get_client_ip(SimpleNamespace(headers={}, client=None)) is None)
 
 # ---- 2. Chuẩn hóa

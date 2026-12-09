@@ -16,6 +16,24 @@ MAX_CLOCK_SKEW = timedelta(minutes=5)       # đồng hồ máy khách chạy tr
 MAX_ACCURACY_M = 1_000_000
 _DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
+# Dải IP do Cloudflare công bố (https://www.cloudflare.com/ips/). Website đi qua Cloudflare nên Nginx chỉ thấy
+# IP của Cloudflare; IP thật nằm trong header CF-Connecting-IP, nhưng chỉ tin header này khi kết nối thực sự
+# đến từ Cloudflare (cổng của máy chủ vẫn mở, người khác có thể gọi thẳng và tự gửi header giả).
+CLOUDFLARE_NETWORKS = tuple(ipaddress.ip_network(n) for n in (
+    "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+    "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+    "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+    "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32",
+    "2a06:98c0::/29", "2c0f:f248::/32",
+))
+
+
+def _is_cloudflare(ip: Optional[str]) -> bool:
+    if not ip:
+        return False
+    addr = ipaddress.ip_address(ip)
+    return any(addr in net for net in CLOUDFLARE_NETWORKS if net.version == addr.version)
+
 
 def _valid_ip(value: Optional[str]) -> Optional[str]:
     try:
@@ -25,11 +43,18 @@ def _valid_ip(value: Optional[str]) -> Optional[str]:
 
 
 def get_client_ip(request) -> Optional[str]:
-    """IP thật của người khảo sát phía sau Nginx.
+    """IP thật của người khảo sát phía sau Cloudflare và Nginx.
+
+    Nếu kết nối tới Nginx đến từ Cloudflare thì lấy CF-Connecting-IP (IP người dùng do Cloudflare ghi).
 
     Nginx ghi đè X-Real-IP bằng địa chỉ kết nối thật nên đáng tin. Với X-Forwarded-For, phần tử cuối do
     Nginx thêm vào (đáng tin); các phần tử đứng trước là do máy khách tự gửi nên giả mạo được, không dùng.
     """
+    peer = _valid_ip(request.headers.get("x-real-ip")) or _valid_ip(request.client.host if request.client else None)
+    if _is_cloudflare(peer):
+        real = _valid_ip(request.headers.get("cf-connecting-ip"))
+        if real:
+            return real
     candidates = [request.headers.get("x-real-ip")]
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
