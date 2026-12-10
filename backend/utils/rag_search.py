@@ -22,7 +22,6 @@ import re
 from html import unescape
 from urllib.parse import unquote
 from dotenv import load_dotenv
-from utils.ai_models import primary_model as _router_primary_model, router_model_chain
 
 env_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env")
 if os.path.exists(env_path):
@@ -350,7 +349,7 @@ def _trace(model: str, secs: float, outcome: str) -> None:
 
 def _call_9router(prompt: str, temperature: float = 0.15, max_tokens: int = 2048, is_json: bool = False, fast: bool = False, timeout: float = 45.0) -> str:
     """
-    Gọi 9Router OpenAI-compatible endpoint qua tài khoản Google Pro (moonshinemylove@gmail.com).
+    Gọi 9Router OpenAI-compatible endpoint (model cấu hình trong utils/router_models.py).
     """
     base_url = os.getenv("ROUTER_BASE_URL", "http://127.0.0.1:8082/v1").rstrip("/")
     router_url = f"{base_url}/chat/completions"
@@ -358,8 +357,9 @@ def _call_9router(prompt: str, temperature: float = 0.15, max_tokens: int = 2048
     if not router_key:
         raise ValueError("ROUTER_API_KEY chưa được cấu hình")
 
-    # Toàn bộ model lấy từ biến môi trường (xem utils/ai_models.py): tác vụ "fast" thử bản nhanh (-low) trước.
-    models_to_try = router_model_chain(fast=fast)
+    # Model lấy từ ROUTER_* trong .env (mặc định Gemini 4 Hydrogen); tác vụ "fast" thử bản -low trước.
+    from utils.router_models import get_router_models
+    models_to_try = get_router_models(fast=fast)
 
     headers = {
         "Authorization": f"Bearer {router_key}",
@@ -405,11 +405,11 @@ def _call_9router(prompt: str, temperature: float = 0.15, max_tokens: int = 2048
                                 pass
                     full = "".join(collected).strip()
                     if full:
-                        _safe_print(f"[9Router] OK Thành công với model '{model_name}' (Google Pro SSE)")
+                        _safe_print(f"[9Router] OK Thành công với model '{model_name}' (SSE)")
                         return full
                 data = resp.json()
                 text = data["choices"][0]["message"]["content"]
-                _safe_print(f"[9Router] OK Thành công với model '{model_name}' (Google Pro)")
+                _safe_print(f"[9Router] OK Thành công với model '{model_name}'")
                 return text
 
             err = resp.text[:200] if resp.text else "No body"
@@ -435,7 +435,7 @@ def _call_9router(prompt: str, temperature: float = 0.15, max_tokens: int = 2048
 def _call_llm(prompt: str, temperature: float = 0.15, max_tokens: int = 2048, is_json: bool = False, fast: bool = False, timeout: float = 45.0) -> str:
     """
     Hàm gọi LLM hợp nhất:
-    1. Ưu tiên 9Router (Google Pro account: moonshinemylove@gmail.com).
+    1. Ưu tiên 9Router (model trong utils/router_models.py).
     2. Nếu 9Router tắt hoặc lỗi, chuyển thẳng sang fallback nội bộ / rule-based (ngắt hoàn toàn Direct Gemini API).
     """
     use_9router = os.getenv("USE_9ROUTER", "true").lower() in ("true", "1", "yes")
@@ -898,12 +898,12 @@ TRẢ VỀ JSON THUẦN (không dùng ```json):
     "references": ["văn bản pháp lý hiện hành hoặc link nguồn internet"]
 }}}}"""
 
-        # ── Gọi LLM (OmniRoute / Router Google Pro hoặc Gemini REST API) ───────
-        router_model = _router_primary_model()
-        current_model = router_model if use_router and router_key else os.getenv("GEMINI_MODEL", router_model)
+        # ── Gọi LLM (9Router) ───────
+        from utils.router_models import get_router_model
+        current_model = get_router_model()
         _safe_print(f"[ask_ai_chi] Gọi LLM (ưu tiên {current_model})...")
-        # Sử dụng mô hình flash tốc độ cao để đảm bảo phản hồi trong 8-20s cho bài viết chi tiết
-        content = _call_llm(template, temperature=0.15, max_tokens=3200, is_json=True, fast=True, timeout=30.0)
+        # Model miễn phí qua OpenRouter phản hồi chậm hơn Gemini Flash, cho chờ tối đa 60 giây
+        content = _call_llm(template, temperature=0.15, max_tokens=3200, is_json=True, fast=True, timeout=60.0)
         _safe_print(f"[ask_ai_chi] OK Got {len(content)} chars")
 
         # ── Parse JSON từ phản hồi ───────────────────────────────────
@@ -916,7 +916,7 @@ TRẢ VỀ JSON THUẦN (không dùng ```json):
                 if not chk["ok"]:
                     _safe_print(f"[tham_dinh] Phát hiện sai lệch: {chk['problem'][:120]}")
                     fix_prompt = template + chr(10) * 2 + "LỖI CẦN SỬA NGAY (bản trả lời trước bị sai): " + chk["problem"] + chr(10) + "Hãy viết lại toàn bộ câu trả lời, dòng kết luận đầu tiên phải đúng kết quả đối chiếu tự động ở trên."
-                    content2 = _call_llm(fix_prompt, temperature=0.1, max_tokens=3200, is_json=True, fast=True, timeout=30.0)
+                    content2 = _call_llm(fix_prompt, temperature=0.1, max_tokens=3200, is_json=True, fast=True, timeout=60.0)
                     r2 = _extract_json_block(content2)
                     if r2 and isinstance(r2, dict) and "reply" in r2 and _td.check_reply(_qs, r2["reply"])["ok"]:
                         result = r2

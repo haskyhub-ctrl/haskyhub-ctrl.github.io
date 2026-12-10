@@ -18,7 +18,6 @@ from models import (
 )
 from middleware.auth_middleware import get_current_user
 from middleware.rbac import require_role
-from utils.ai_models import router_model_chain
 
 router = APIRouter(prefix="/api/admin/aggregate", tags=["Aggregate Analysis"])
 
@@ -328,7 +327,8 @@ Trả lời bằng JSON với format sau (tiếng Việt). LưU Ý:
 
         if use_router and router_key:
             headers = {"Authorization": f"Bearer {router_key}", "Content-Type": "application/json"}
-            for m in router_model_chain():
+            from utils.router_models import get_router_models
+            for m in get_router_models():
                 payload = {
                     "model": m,
                     "messages": [{"role": "user", "content": prompt}],

@@ -13,7 +13,7 @@ from database import get_db
 from models import User, ImageAnalysis, Assessment
 from middleware.auth_middleware import get_current_user
 from utils.image_prompt import build_image_analysis_prompt, parse_vision_response
-from utils.ai_models import router_model_chain
+from utils.router_models import get_router_models
 from typing import Optional
 
 router = APIRouter(prefix="/api/image", tags=["Image Analysis"])
@@ -39,7 +39,7 @@ async def _analyze_via_router(image_bytes: bytes, mime_type: str, prompt: str) -
     image_url = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('utf-8')}"
     headers = {"Authorization": f"Bearer {router_key}", "Content-Type": "application/json"}
 
-    for model_name in router_model_chain():
+    for model_name in get_router_models():
         payload = {
             "model": model_name,
             "messages": [{
