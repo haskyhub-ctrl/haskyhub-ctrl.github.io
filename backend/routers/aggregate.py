@@ -18,6 +18,7 @@ from models import (
 )
 from middleware.auth_middleware import get_current_user
 from middleware.rbac import require_role
+from utils.ai_models import router_model_chain
 
 router = APIRouter(prefix="/api/admin/aggregate", tags=["Aggregate Analysis"])
 
@@ -321,13 +322,13 @@ Trả lời bằng JSON với format sau (tiếng Việt). LưU Ý:
 }}"""
 
         # Thử gọi 9Router nếu có cấu hình
-        router_url = (os.getenv("ROUTER_BASE_URL") or os.getenv("NINEROUTER_BASE_URL") or "http://127.0.0.1:20128/v1").rstrip("/")
+        router_url = (os.getenv("ROUTER_BASE_URL") or os.getenv("NINEROUTER_BASE_URL") or "http://127.0.0.1:8082/v1").rstrip("/")
         router_key = os.getenv("ROUTER_API_KEY") or os.getenv("NINEROUTER_API_KEY") or ""
         use_router = os.getenv("USE_9ROUTER", "true").lower() in ("true", "1", "yes")
 
         if use_router and router_key:
             headers = {"Authorization": f"Bearer {router_key}", "Content-Type": "application/json"}
-            for m in ["gemini-3.8-flash-low", "gemini-3.8-flash", "gemini-3.8-flash-high", "antigravity/gemini-3.8-flash-low"]:
+            for m in router_model_chain():
                 payload = {
                     "model": m,
                     "messages": [{"role": "user", "content": prompt}],

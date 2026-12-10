@@ -24,6 +24,7 @@ from middleware.rbac import require_role
 from utils.ai_prompt import build_analysis_prompt, build_fallback_analysis
 from utils.ai_rules import sanitize_analysis
 from utils.analysis_library import learn_from_analysis, ensure_red_flag_coverage, normalize_deadline
+from utils.ai_models import primary_model, router_model_chain
 
 router = APIRouter(prefix="/api/ai", tags=["AI Analysis"])
 
@@ -43,7 +44,7 @@ GEMINI_FALLBACK_MODELS = [
 
 # Khóa và địa chỉ 9router đọc từ biến môi trường (file backend/.env trên máy chủ), không ghi cứng trong mã nguồn.
 # Dùng chung biến ROUTER_* với chatbot nếu không đặt riêng NINEROUTER_*.
-NINEROUTER_BASE_URL = (os.getenv("NINEROUTER_BASE_URL") or os.getenv("ROUTER_BASE_URL") or "http://127.0.0.1:20128/v1").rstrip("/")
+NINEROUTER_BASE_URL = (os.getenv("NINEROUTER_BASE_URL") or os.getenv("ROUTER_BASE_URL") or "http://127.0.0.1:8082/v1").rstrip("/")
 NINEROUTER_API_KEY = os.getenv("NINEROUTER_API_KEY") or os.getenv("ROUTER_API_KEY") or ""
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash-low")
 
@@ -62,18 +63,7 @@ async def call_gemini(prompt: str, temperature: float = 0.3, system_prompt: str 
             "Bạn là chuyên gia Phòng cháy chữa cháy và Cứu nạn cứu hộ (PCCC&CNCH) hàng đầu tại Việt Nam. "
             "Hãy luôn trả về kết quả thuần định dạng JSON hợp lệ (không kèm văn bản ngoài khối JSON)."
         )
-        models_to_try = [
-            "gemini-3.8-flash-low",
-            "gemini-3.8-flash",
-            "gemini-3.8-flash-medium",
-            "gemini-3.8-flash-high",
-            "antigravity/gemini-3.8-flash-low",
-            "antigravity/gemini-3.8-flash-high",
-        ]
-        if GEMINI_MODEL:
-            clean_cfg = GEMINI_MODEL.replace("ag/", "") if GEMINI_MODEL.startswith("ag/") else GEMINI_MODEL
-            if clean_cfg not in models_to_try:
-                models_to_try.insert(0, clean_cfg)
+        models_to_try = router_model_chain()
 
         for model_name in models_to_try:
             payload = {
@@ -881,7 +871,7 @@ def _log_chat_history(question: str, reply: str, source_type: str = "docs", user
             "reply": (reply or "").strip(),
             "source_type": source_type or "docs",
             "elapsed_seconds": round(elapsed_seconds, 2),
-            "model": os.getenv("ROUTER_MODEL", "gemini-3.8-flash-low"),
+            "model": primary_model(),
             "status": "pending",
             "adjusted_reply": "",
             "review_note": "",
