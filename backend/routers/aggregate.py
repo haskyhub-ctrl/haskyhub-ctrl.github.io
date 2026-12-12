@@ -321,7 +321,7 @@ Trả lời bằng JSON với format sau (tiếng Việt). LưU Ý:
 }}"""
 
         # Thử gọi 9Router nếu có cấu hình
-        router_url = (os.getenv("ROUTER_BASE_URL") or os.getenv("NINEROUTER_BASE_URL") or "http://127.0.0.1:20128/v1").rstrip("/")
+        router_url = (os.getenv("ROUTER_BASE_URL") or os.getenv("NINEROUTER_BASE_URL") or "http://127.0.0.1:8082/v1").rstrip("/")
         router_key = os.getenv("ROUTER_API_KEY") or os.getenv("NINEROUTER_API_KEY") or ""
         use_router = os.getenv("USE_9ROUTER", "true").lower() in ("true", "1", "yes")
 

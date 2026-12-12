@@ -351,17 +351,15 @@ def _call_9router(prompt: str, temperature: float = 0.15, max_tokens: int = 2048
     """
     Gọi 9Router OpenAI-compatible endpoint (model cấu hình trong utils/router_models.py).
     """
-    base_url = os.getenv("ROUTER_BASE_URL", "http://127.0.0.1:20128/v1").rstrip("/")
+    base_url = os.getenv("ROUTER_BASE_URL", "http://127.0.0.1:8082/v1").rstrip("/")
     router_url = f"{base_url}/chat/completions"
     router_key = os.getenv("ROUTER_API_KEY", "")
     if not router_key:
         raise ValueError("ROUTER_API_KEY chưa được cấu hình")
 
-    # Model lấy từ ROUTER_MODEL / ROUTER_FALLBACK_MODELS (mặc định Nemotron qua OpenRouter trên 9router).
+    # Model lấy từ ROUTER_* trong .env (mặc định Gemini 4 Hydrogen); tác vụ "fast" thử bản -low trước.
     from utils.router_models import get_router_models
-    models_to_try = get_router_models()
-    if fast:
-        models_to_try = models_to_try[:2]
+    models_to_try = get_router_models(fast=fast)
 
     headers = {
         "Authorization": f"Bearer {router_key}",

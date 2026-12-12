@@ -1,20 +1,24 @@
 """
-Cấu hình model dùng qua cổng 9router.
+Cấu hình model dùng qua router OpenAI-compatible.
 
-Các tài khoản Antigravity (model "ag/...") đã bị khóa và cổng OpenRouter không ổn định,
-nên mặc định dùng cổng Codex ("cx/...") trên 9router, bản Luna (nhẹ, nhanh).
-Đổi model không cần sửa mã: đặt ROUTER_MODEL (và tùy chọn ROUTER_FALLBACK_MODELS,
-danh sách cách nhau bằng dấu phẩy) trong backend/.env.
+Toàn bộ tác vụ AI của FRAS (chatbot/RAG, phân tích, tổng hợp, phân tích ảnh) gọi
+Antigravity Proxy chạy cùng máy chủ (cổng 8082), model mặc định là Gemini 4 Hydrogen.
+Đổi model không cần sửa mã, đặt trong backend/.env:
+
+    ROUTER_MODEL            model chính (mặc định gemini-4-hydrogen-medium)
+    ROUTER_FAST_MODEL       model cho tác vụ cần phản hồi sớm (mặc định gemini-4-hydrogen-low)
+    ROUTER_FALLBACK_MODELS  danh sách dự phòng, cách nhau bằng dấu phẩy
 """
 import os
 
-DEFAULT_ROUTER_MODEL = "cx/gpt-6-luna"
+DEFAULT_ROUTER_MODEL = "gemini-4-hydrogen-medium"
+DEFAULT_FAST_MODEL = "gemini-4-hydrogen-low"
 # Dự phòng khi không đặt ROUTER_FALLBACK_MODELS
-DEFAULT_FALLBACK_MODELS = ["cx/gpt-5.6-luna"]
+DEFAULT_FALLBACK_MODELS = ["gemini-4-hydrogen-high", "gemini-4-hydrogen-low"]
 
 
 def _is_locked(model: str) -> bool:
-    # Model Antigravity ("ag/...") đều đi qua tài khoản đã bị khóa, bỏ qua để không tốn thời gian chờ lỗi.
+    # Model Antigravity qua 9Router ("ag/...") đi qua tài khoản đã bị khóa, bỏ qua để không tốn thời gian chờ lỗi.
     return model.startswith("ag/")
 
 
@@ -25,9 +29,22 @@ def get_router_model() -> str:
     return model
 
 
-def get_router_models() -> list:
-    """Danh sách model thử lần lượt: ROUTER_MODEL trước, sau đó ROUTER_FALLBACK_MODELS."""
-    models = [get_router_model()]
+def get_router_fast_model() -> str:
+    model = (os.getenv("ROUTER_FAST_MODEL") or "").strip()
+    if model and not _is_locked(model):
+        return model
+    # Thiếu ROUTER_FAST_MODEL: chỉ dùng bản -low mặc định khi đang chạy model mặc định,
+    # còn đã đặt ROUTER_MODEL (router khác) thì dùng luôn model đó để không tốn một lượt thử lỗi.
+    primary = get_router_model()
+    return DEFAULT_FAST_MODEL if primary == DEFAULT_ROUTER_MODEL else primary
+
+
+def get_router_models(fast: bool = False) -> list:
+    """Danh sách model thử lần lượt: model nhanh (nếu fast) hoặc ROUTER_MODEL trước, rồi ROUTER_FALLBACK_MODELS."""
+    models = [get_router_fast_model()] if fast else []
+    primary = get_router_model()
+    if primary not in models:
+        models.append(primary)
     raw = os.getenv("ROUTER_FALLBACK_MODELS")
     fallbacks = raw.split(",") if raw is not None else DEFAULT_FALLBACK_MODELS
     for m in fallbacks:

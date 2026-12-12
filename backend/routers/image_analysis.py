@@ -13,6 +13,8 @@ from database import get_db
 from models import User, ImageAnalysis, Assessment
 from middleware.auth_middleware import get_current_user
 from utils.image_prompt import build_image_analysis_prompt, parse_vision_response
+from utils.router_models import get_router_models
+from typing import Optional
 
 router = APIRouter(prefix="/api/image", tags=["Image Analysis"])
 
@@ -22,6 +24,47 @@ UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 
 # Ensure uploads directory exists
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+
+ROUTER_VISION_MAX_TOKENS = 4096  # model suy luận cần dư token, nếu không phần trả lời có thể rỗng
+
+
+async def _analyze_via_router(image_bytes: bytes, mime_type: str, prompt: str) -> Optional[dict]:
+    """Phân tích ảnh qua router OpenAI-compatible (Antigravity Proxy); trả None nếu mọi model đều lỗi."""
+    import httpx
+
+    router_key = os.getenv("ROUTER_API_KEY") or os.getenv("NINEROUTER_API_KEY") or ""
+    if not router_key:
+        return None
+    base_url = (os.getenv("ROUTER_BASE_URL") or os.getenv("NINEROUTER_BASE_URL") or "http://127.0.0.1:8082/v1").rstrip("/")
+    image_url = f"data:{mime_type};base64,{base64.b64encode(image_bytes).decode('utf-8')}"
+    headers = {"Authorization": f"Bearer {router_key}", "Content-Type": "application/json"}
+
+    for model_name in get_router_models():
+        payload = {
+            "model": model_name,
+            "messages": [{
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": image_url}},
+                ],
+            }],
+            "temperature": 0.2,
+            "max_tokens": ROUTER_VISION_MAX_TOKENS,
+            "stream": False,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=90.0) as client:
+                resp = await client.post(f"{base_url}/chat/completions", headers=headers, json=payload)
+            if resp.status_code != 200:
+                print(f"[Vision Router] Model {model_name} HTTP {resp.status_code}")
+                continue
+            text = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+            if text.strip():
+                return parse_vision_response(text)
+        except Exception as ex:
+            print(f"[Vision Router] Model {model_name} exception: {ex}")
+    return None
 
 
 @router.post("/analyze")
@@ -62,10 +105,11 @@ async def analyze_image(
             assessment_id = None
 
     # Call Gemini Vision API
-    analysis_result = None
+    # Ưu tiên router (hydrogen); chỉ dùng Gemini trực tiếp khi router không trả được kết quả.
+    analysis_result = await _analyze_via_router(content, file.content_type or "image/jpeg", build_image_analysis_prompt())
     disable_direct = os.getenv("DISABLE_DIRECT_GEMINI", "false").lower() in ("true", "1", "yes")
     api_key = os.getenv("GEMINI_API_KEY") or GEMINI_API_KEY
-    if api_key and not disable_direct:
+    if analysis_result is None and api_key and not disable_direct:
         try:
             import httpx
 

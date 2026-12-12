@@ -44,7 +44,7 @@ GEMINI_FALLBACK_MODELS = [
 
 # Khóa và địa chỉ 9router đọc từ biến môi trường (file backend/.env trên máy chủ), không ghi cứng trong mã nguồn.
 # Dùng chung biến ROUTER_* với chatbot nếu không đặt riêng NINEROUTER_*.
-NINEROUTER_BASE_URL = (os.getenv("NINEROUTER_BASE_URL") or os.getenv("ROUTER_BASE_URL") or "http://127.0.0.1:20128/v1").rstrip("/")
+NINEROUTER_BASE_URL = (os.getenv("NINEROUTER_BASE_URL") or os.getenv("ROUTER_BASE_URL") or "http://127.0.0.1:8082/v1").rstrip("/")
 NINEROUTER_API_KEY = os.getenv("NINEROUTER_API_KEY") or os.getenv("ROUTER_API_KEY") or ""
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
