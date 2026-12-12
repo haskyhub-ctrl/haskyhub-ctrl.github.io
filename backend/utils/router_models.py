@@ -31,9 +31,12 @@ def get_router_model() -> str:
 
 def get_router_fast_model() -> str:
     model = (os.getenv("ROUTER_FAST_MODEL") or "").strip()
-    if not model or _is_locked(model):
-        return DEFAULT_FAST_MODEL
-    return model
+    if model and not _is_locked(model):
+        return model
+    # Thiếu ROUTER_FAST_MODEL: chỉ dùng bản -low mặc định khi đang chạy model mặc định,
+    # còn đã đặt ROUTER_MODEL (router khác) thì dùng luôn model đó để không tốn một lượt thử lỗi.
+    primary = get_router_model()
+    return DEFAULT_FAST_MODEL if primary == DEFAULT_ROUTER_MODEL else primary
 
 
 def get_router_models(fast: bool = False) -> list:
